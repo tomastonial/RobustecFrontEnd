@@ -33,6 +33,7 @@
 import { ref } from 'vue'
 import axios from 'axios'
 import router from './router';
+import { da } from 'vuetify/locale';
 
 const nome = ref("")
 const senha = ref("")
@@ -48,7 +49,11 @@ const fazerLogin = async () => {
     localStorage.setItem('token', dados.token);
     if(dados.role === 'ADMIN') {
       router.push('/admin');
-    } else {
+    }
+    else if(dados.role === 'ENGENHARIA'){
+      router.push('/engenharia');
+    } 
+    else {
       router.push('/home');
     }
   } catch (error) {
