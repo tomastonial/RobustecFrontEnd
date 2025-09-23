@@ -13,7 +13,6 @@
         <span>Lista de Produtos</span>
         <v-spacer></v-spacer>
 
-        <!-- NOVO PRODUTO -->
         <v-btn color="primary" class="mr-2" @click="abrirDialogCriar">
           <v-icon class="mr-2 mt-1">mdi-plus-box</v-icon>
           Novo Produto
@@ -34,40 +33,72 @@
           clearable
         />
 
-        <v-list v-if="produtosFiltrados.length">
-          <v-list-item
+        <!-- GRID DE LOJA -->
+        <v-row v-if="produtosFiltrados.length" dense>
+          <v-col
             v-for="p in produtosFiltrados"
             :key="p.id || p.codigo"
+            cols="12" sm="6" md="4"
           >
-            <template #title>
-              <div class="d-flex align-center gap-2">
-                <strong>{{ p.codigo }}</strong>
-                <v-chip size="x-small" variant="tonal">{{ p.base }}</v-chip>
-                <v-chip size="x-small" variant="tonal">{{ p.tipo_acionamento }}</v-chip>
-              </div>
-            </template>
-            <template #subtitle>
-              <div class="text-caption">
-                Cap. Estática: {{ p.capacidade_estatica }} | Cap. Trabalho: {{ p.capacidade_trabalho }} | Redução: {{ p.reducao }} | Curso (mm): {{ p.curso_mm }}
-              </div>
-            </template>
-
-            <template #append>
-              <v-btn density="comfortable" variant="text" @click="abrirDialogEditar(p)">
-                <v-icon>mdi-pencil</v-icon>
-              </v-btn>
-              <v-btn
-                density="comfortable"
-                variant="text"
-                :disabled="deletandoId === (p.id || p.codigo)"
-                :loading="deletandoId === (p.id || p.codigo)"
-                @click="excluirProduto(p.id || p.codigo)"
+            <v-card class="product-card h-100">
+              <!-- Imagem do produto -->
+              <v-img
+                :src="p.imagem_url || placeholderImg"
+                :alt="`Imagem do produto ${p.codigo || ''}`"
+                class="rounded-t-xl"
+                aspect-ratio="1"
+                cover
               >
-                <v-icon color="red">mdi-delete</v-icon>
-              </v-btn>
-            </template>
-          </v-list-item>
-        </v-list>
+                <template #placeholder>
+                  <div class="d-flex fill-height align-center justify-center">
+                    <v-progress-circular indeterminate />
+                  </div>
+                </template>
+              </v-img>
+
+              <!-- Conteúdo -->
+              <v-card-item>
+                <div class="d-flex align-center justify-space-between">
+                  <div class="text-subtitle-1 font-weight-bold">
+                    {{ p.codigo || 'Sem código' }}
+                  </div>
+                  <div class="d-flex align-center gap-1">
+                    <v-chip size="x-small" variant="tonal">{{ p.base || '—' }}</v-chip>
+                    <v-chip size="x-small" variant="tonal">{{ p.tipo_acionamento || '—' }}</v-chip>
+                  </div>
+                </div>
+                <div class="text-caption mt-1">
+                  Cap. Estática: {{ p.capacidade_estatica ?? '—' }}<br>
+                  Cap. Trabalho: {{ p.capacidade_trabalho ?? '—' }}<br>
+                  Redução: {{ p.reducao ?? '—' }} | Curso: {{ p.curso_mm ?? '—' }} mm
+                </div>
+              </v-card-item>
+
+              <v-card-actions class="pt-0">
+                <v-btn
+                  density="comfortable"
+                  variant="tonal"
+                  @click="abrirDialogEditar(p)"
+                >
+                  <v-icon class="mr-1">mdi-pencil</v-icon>
+                  Editar
+                </v-btn>
+
+                <v-spacer />
+
+                <v-btn
+                  density="comfortable"
+                  variant="text"
+                  :disabled="deletandoId === (p.id || p.codigo)"
+                  :loading="deletandoId === (p.id || p.codigo)"
+                  @click="excluirProduto(p.id || p.codigo)"
+                >
+                  <v-icon color="red">mdi-delete</v-icon>
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
 
         <v-alert
           v-else
@@ -102,13 +133,10 @@
               <v-text-field v-model="formCriar.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
               <v-text-field v-model="formCriar.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
               <v-text-field v-model="formCriar.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
-              <v-text-field
-                v-model="formCriar.bucha_avulsa"
-                label="Bucha Avulsa"
-                prepend-inner-icon="mdi-shape"
-                clearable
-               />
+              <v-text-field v-model="formCriar.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-shape" clearable />
               <v-text-field v-model="formCriar.base" label="Base" prepend-inner-icon="mdi-archive" />
+              <!-- Campo opcional para imagem -->
+              <v-text-field v-model="formCriar.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
             </div>
           </v-form>
         </v-card-text>
@@ -147,8 +175,10 @@
               <v-text-field v-model="form.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
               <v-text-field v-model="form.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
               <v-text-field v-model="form.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
-              <v-select :items="['SIM','NAO']" v-model="form.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-check-circle" />
+              <v-text-field v-model="form.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-check-circle" />
               <v-text-field v-model="form.base" label="Base" prepend-inner-icon="mdi-archive" />
+              <!-- Campo opcional para imagem -->
+              <v-text-field v-model="form.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
             </div>
           </v-form>
         </v-card-text>
@@ -164,7 +194,6 @@
       </v-card>
     </v-dialog>
 
-    <!-- Snackbar -->
     <v-snackbar v-model="snack.visivel" :color="snack.cor" timeout="2500">
       {{ snack.msg }}
     </v-snackbar>
@@ -194,6 +223,23 @@ const produtosFiltrados = computed(() => {
   )
 })
 
+/* Placeholder bonitinho caso não tenha imagem_url no produto */
+const placeholderImg =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#f5f5f5" offset="0"/>
+        <stop stop-color="#e9ecef" offset="1"/>
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#g)"/>
+    <g fill="#b0b0b0" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+      <text x="50%" y="50%" font-size="28" dy="-8">Foto do produto</text>
+    </g>
+  </svg>`)
+
 /* ===== LISTA ===== */
 const listarProdutos = async () => {
   const token = localStorage.getItem('token')
@@ -202,7 +248,10 @@ const listarProdutos = async () => {
     const res = await axios.get('http://localhost:8080/produto', {
       headers: { Authorization: `Bearer ${token}` },
     })
-    produtos.value = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    // aceita tanto array quanto paginação
+    const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    // garante que cada item tenha imagem_url (mesmo que vazio)
+    produtos.value = data.map(p => ({ imagem_url: '', ...p }))
   } catch (err) {
     console.error('Erro ao listar produtos:', err)
     notify('Erro ao listar produtos', 'error')
@@ -244,8 +293,9 @@ const formCriar = ref({
   bucha_fixacao_altura: '',
   curso_mm: '',
   tipo_bucha: '',
-  bucha_avulsa: 'NAO',
+  bucha_avulsa: '',
   base: '',
+  imagem_url: '' // novo campo opcional
 })
 
 const abrirDialogCriar = () => { dialogCriar.value = true }
@@ -254,7 +304,8 @@ const fecharDialogCriar = () => {
   dialogCriar.value = false
   formCriar.value = {
     codigo: '', capacidade_estatica: '', capacidade_trabalho: '', reducao: '',
-    tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '', bucha_avulsa: 'NAO', base: ''
+    tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '',
+    bucha_avulsa: '', base: '', imagem_url: ''
   }
   formCriarRef.value?.resetValidation?.()
 }
@@ -297,8 +348,9 @@ const form = ref({
   bucha_fixacao_altura: '',
   curso_mm: '',
   tipo_bucha: '',
-  bucha_avulsa: 'NAO',
+  bucha_avulsa: '',
   base: '',
+  imagem_url: '' // novo campo opcional
 })
 
 const abrirDialogEditar = (p) => {
@@ -312,8 +364,9 @@ const abrirDialogEditar = (p) => {
     bucha_fixacao_altura: p.bucha_fixacao_altura ?? '',
     curso_mm: p.curso_mm ?? '',
     tipo_bucha: p.tipo_bucha ?? '',
-    bucha_avulsa: (p.bucha_avulsa ?? 'NAO').toString().toUpperCase() === 'SIM' ? 'SIM' : 'NAO',
+    bucha_avulsa: p.bucha_avulsa ?? '',
     base: p.base ?? '',
+    imagem_url: p.imagem_url ?? ''
   }
   dialogEditar.value = true
 }
@@ -323,7 +376,8 @@ const fecharDialogEditar = () => {
   produtoAtualId.value = null
   form.value = {
     codigo: '', capacidade_estatica: '', capacidade_trabalho: '', reducao: '',
-    tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '', bucha_avulsa: 'NAO', base: ''
+    tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '',
+    bucha_avulsa: '', base: '', imagem_url: ''
   }
   formEditarRef.value?.resetValidation?.()
 }
@@ -368,4 +422,17 @@ onMounted(() => listarProdutos())
 
 <style scoped>
 .d-grid { display: grid; }
+
+/* vibe de loja: cartão preenchendo altura, imagem quadrada e conteúdo certinho */
+.product-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.product-card .v-card-item {
+  padding-top: 12px;
+  padding-bottom: 8px;
+}
+.gap-1 { gap: 6px; }
 </style>

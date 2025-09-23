@@ -2,122 +2,229 @@
   <v-main>
     <v-app-bar>
       <v-app-bar-title>PAINEL ADMIN</v-app-bar-title>
+
+      <!-- Toggle entre abas -->
+      <v-btn-toggle
+        v-model="aba"
+        class="ml-6"
+        variant="outlined"
+        density="comfortable"
+        mandatory
+      >
+        <v-btn value="produtos">
+          <v-icon class="mr-1">mdi-package-variant</v-icon>
+          Produtos
+        </v-btn>
+        <v-btn value="usuarios">
+          <v-icon class="mr-1">mdi-account-group</v-icon>
+          Usuários
+        </v-btn>
+      </v-btn-toggle>
+
+      <v-spacer />
+
       <v-btn @click="logout" class="ml-auto">
         <v-icon class="mr-2 mt-1">mdi-logout</v-icon>
         LOGOUT
       </v-btn>
     </v-app-bar>
 
-    <v-card class="ma-4">
-      <v-card-title class="d-flex align-center">
-        <span>Lista de Usuários</span>
-        <v-spacer></v-spacer>
+    <!-- CONTEÚDO VARIANDO POR ABA -->
+    <v-container class="py-4">
 
-        <!-- NOVO USUÁRIO -->
-        <v-btn color="primary" class="mr-2" @click="abrirDialogCriar">
-          <v-icon class="mr-2 mt-1">mdi-account-plus</v-icon>
-          Novo Usuário
-        </v-btn>
+      <!-- ======== ABA PRODUTOS ======== -->
+      <v-card v-if="aba === 'produtos'" class="mb-6">
+        <v-card-title class="d-flex align-center">
+          <span>Produtos</span>
+          <v-spacer></v-spacer>
 
-        <v-btn @click="listarUsuarios" :loading="carregando">
-          <v-icon class="mr-2 mt-1">mdi-cached</v-icon>
-          REFRESH
-        </v-btn>
-      </v-card-title>
+          <v-btn color="primary" class="mr-2" @click="abrirDialogCriarProduto">
+            <v-icon class="mr-2 mt-1">mdi-plus-box</v-icon>
+            Novo Produto
+          </v-btn>
 
-      <v-card-text>
-        <v-list v-if="usuarios.length">
-          <v-list-item
-            v-for="usuario in usuarios"
-            :key="usuario.id"
-            :title="usuario.nome"
-            :subtitle="usuario.email"
-          >
-            <template #append>
-              <v-chip class="mr-2" size="small" :color="usuario.cargo === 'ADMIN' ? 'primary' : ''" variant="tonal">
-                {{ (usuario.cargo ?? usuario.role ?? 'USUARIO').toString().toUpperCase() }}
-              </v-chip>
+          <v-btn @click="listarProdutos" :loading="carregandoProdutos">
+            <v-icon class="mr-2 mt-1">mdi-cached</v-icon>
+            REFRESH
+          </v-btn>
+        </v-card-title>
 
-              <v-btn density="comfortable" variant="text" @click="abrirDialogEditar(usuario)">
-                <v-icon>mdi-pencil</v-icon>
-              </v-btn>
+        <v-card-text>
+          <v-text-field
+            v-model="buscaProduto"
+            label="Buscar por código, tipo ou base"
+            prepend-inner-icon="mdi-magnify"
+            class="mb-4"
+            clearable
+          />
 
-              <v-btn
-                density="comfortable"
-                variant="text"
-                :disabled="deletandoId === usuario.id"
-                :loading="deletandoId === usuario.id"
-                @click="excluirUsuario(usuario.id)"
-              >
-                <v-icon color="red">mdi-delete</v-icon>
-              </v-btn>
-            </template>
-          </v-list-item>
-        </v-list>
+          <v-row v-if="produtosFiltrados.length" dense>
+            <v-col
+              v-for="p in produtosFiltrados"
+              :key="p.id || p.codigo"
+              cols="12" sm="6" md="4"
+            >
+              <v-card class="product-card h-100">
+                <v-img
+                  :src="p.imagem_url || placeholderImg"
+                  :alt="`Imagem do produto ${p.codigo || ''}`"
+                  class="rounded-t-xl"
+                  aspect-ratio="1"
+                  cover
+                >
+                  <template #placeholder>
+                    <div class="d-flex fill-height align-center justify-center">
+                      <v-progress-circular indeterminate />
+                    </div>
+                  </template>
+                </v-img>
 
-        <v-alert
-          v-else
-          type="info"
-          variant="tonal"
-          title="Nada por aqui"
-          text="Nenhum usuário encontrado."
-        />
-      </v-card-text>
-    </v-card>
+                <v-card-item>
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="text-subtitle-1 font-weight-bold">
+                      {{ p.codigo || 'Sem código' }}
+                    </div>
+                    <div class="d-flex align-center gap-1">
+                      <v-chip size="x-small" variant="tonal">{{ p.base || '—' }}</v-chip>
+                      <v-chip size="x-small" variant="tonal">{{ p.tipo_acionamento || '—' }}</v-chip>
+                    </div>
+                  </div>
+                  <div class="text-caption mt-1">
+                    Cap. Estática: {{ p.capacidade_estatica ?? '—' }}<br>
+                    Cap. Trabalho: {{ p.capacidade_trabalho ?? '—' }}<br>
+                    Redução: {{ p.reducao ?? '—' }} | Curso: {{ p.curso_mm ?? '—' }} mm
+                  </div>
+                </v-card-item>
 
-    <!-- DIALOG CRIAR USUÁRIO -->
-    <v-dialog v-model="dialogCriar" persistent max-width="520">
+                <v-card-actions class="pt-0">
+                  <v-btn density="comfortable" variant="tonal" @click="abrirDialogEditarProduto(p)">
+                    <v-icon class="mr-1">mdi-pencil</v-icon>
+                    Editar
+                  </v-btn>
+
+                  <v-spacer />
+
+                  <v-btn
+                    density="comfortable"
+                    variant="text"
+                    :disabled="deletandoProdutoId === (p.id || p.codigo)"
+                    :loading="deletandoProdutoId === (p.id || p.codigo)"
+                    @click="excluirProduto(p.id || p.codigo)"
+                  >
+                    <v-icon color="red">mdi-delete</v-icon>
+                  </v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <v-alert
+            v-else
+            type="info"
+            variant="tonal"
+            title="Nada por aqui"
+            text="Nenhum produto encontrado."
+          />
+        </v-card-text>
+      </v-card>
+
+      <!-- ======== ABA USUÁRIOS ======== -->
+      <v-card v-else>
+        <v-card-title class="d-flex align-center">
+          <span>Usuários</span>
+          <v-spacer></v-spacer>
+
+          <v-btn color="primary" class="mr-2" @click="abrirDialogCriarUsuario">
+            <v-icon class="mr-2 mt-1">mdi-account-plus</v-icon>
+            Novo Usuário
+          </v-btn>
+
+          <v-btn @click="listarUsuarios" :loading="carregandoUsuarios">
+            <v-icon class="mr-2 mt-1">mdi-cached</v-icon>
+            REFRESH
+          </v-btn>
+        </v-card-title>
+
+        <v-card-text>
+          <v-list v-if="usuarios.length">
+            <v-list-item
+              v-for="usuario in usuarios"
+              :key="usuario.id"
+              :title="usuario.nome"
+              :subtitle="usuario.email"
+            >
+              <template #append>
+                <v-chip
+                  class="mr-2"
+                  size="small"
+                  :color="(usuario.cargo ?? usuario.role) === 'ADMIN' ? 'primary' : ''"
+                  variant="tonal"
+                >
+                  {{ (usuario.cargo ?? usuario.role ?? 'USUARIO').toString().toUpperCase() }}
+                </v-chip>
+
+                <v-btn density="comfortable" variant="text" @click="abrirDialogEditarUsuario(usuario)">
+                  <v-icon>mdi-pencil</v-icon>
+                </v-btn>
+
+                <v-btn
+                  density="comfortable"
+                  variant="text"
+                  :disabled="deletandoUsuarioId === usuario.id"
+                  :loading="deletandoUsuarioId === usuario.id"
+                  @click="excluirUsuario(usuario.id)"
+                >
+                  <v-icon color="red">mdi-delete</v-icon>
+                </v-btn>
+              </template>
+            </v-list-item>
+          </v-list>
+
+          <v-alert
+            v-else
+            type="info"
+            variant="tonal"
+            title="Nada por aqui"
+            text="Nenhum usuário encontrado."
+          />
+        </v-card-text>
+      </v-card>
+    </v-container>
+
+    <!-- ====== DIALOGS PRODUTOS ====== -->
+    <v-dialog v-model="dialogCriarProduto" persistent max-width="720">
       <v-card>
         <v-card-title class="d-flex align-center">
-          <v-icon class="mr-2">mdi-account-plus</v-icon>
-          Novo Usuário
+          <v-icon class="mr-2">mdi-plus-box</v-icon>
+          Novo Produto
           <v-spacer />
-          <v-btn icon variant="text" @click="fecharDialogCriar" :disabled="criando">
+          <v-btn icon variant="text" @click="fecharDialogCriarProduto" :disabled="criandoProduto">
             <v-icon>mdi-close</v-icon>
           </v-btn>
         </v-card-title>
 
         <v-card-text>
-          <v-form ref="formCriarRef" v-model="formCriarValido">
-            <v-text-field
-              v-model="formCriar.nome"
-              label="Nome"
-              :rules="[rules.obrigatorio]"
-              prepend-inner-icon="mdi-account"
-              clearable
-            />
-            <v-text-field
-              v-model="formCriar.email"
-              label="E-mail"
-              type="email"
-              :rules="[rules.obrigatorio, rules.email]"
-              prepend-inner-icon="mdi-email"
-              clearable
-            />
-            <v-select
-              v-model="formCriar.cargo"
-              :items="cargosDisponiveis"
-              label="Cargo"
-              :rules="[rules.obrigatorio]"
-              prepend-inner-icon="mdi-badge-account-horizontal"
-              hint="Escolha o nível de acesso"
-              persistent-hint
-            />
-            <v-text-field
-              v-model="formCriar.senha"
-              label="Senha"
-              type="password"
-              :rules="[rules.obrigatorio, rules.senhaMin]"
-              prepend-inner-icon="mdi-lock"
-              clearable
-            />
+          <v-form ref="formCriarProdutoRef" v-model="formCriarProdutoValido">
+            <div class="d-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+              <v-text-field v-model="formCriarProduto.codigo" label="Código" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-barcode" />
+              <v-text-field v-model="formCriarProduto.capacidade_estatica" label="Capacidade Estática" type="number" prepend-inner-icon="mdi-weight-kilogram" />
+              <v-text-field v-model="formCriarProduto.capacidade_trabalho" label="Capacidade de Trabalho" type="number" prepend-inner-icon="mdi-dumbbell" />
+              <v-text-field v-model="formCriarProduto.reducao" label="Redução" prepend-inner-icon="mdi-cog" />
+              <v-text-field v-model="formCriarProduto.tipo_acionamento" label="Tipo de Acionamento" prepend-inner-icon="mdi-engine" />
+              <v-text-field v-model="formCriarProduto.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
+              <v-text-field v-model="formCriarProduto.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
+              <v-text-field v-model="formCriarProduto.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
+              <v-text-field v-model="formCriarProduto.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-shape" clearable />
+              <v-text-field v-model="formCriarProduto.base" label="Base" prepend-inner-icon="mdi-archive" />
+              <v-text-field v-model="formCriarProduto.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
+            </div>
           </v-form>
         </v-card-text>
 
         <v-card-actions class="px-4 pb-4">
           <v-spacer />
-          <v-btn variant="text" @click="fecharDialogCriar" :disabled="criando">Cancelar</v-btn>
-          <v-btn color="primary" @click="salvarCriacao" :loading="criando" :disabled="!formCriarValido">
+          <v-btn variant="text" @click="fecharDialogCriarProduto" :disabled="criandoProduto">Cancelar</v-btn>
+          <v-btn color="primary" @click="salvarCriacaoProduto" :loading="criandoProduto" :disabled="!formCriarProdutoValido">
             <v-icon class="mr-2">mdi-content-save</v-icon>
             Criar
           </v-btn>
@@ -125,60 +232,102 @@
       </v-card>
     </v-dialog>
 
-    <!-- DIALOG EDITAR USUÁRIO -->
-    <v-dialog v-model="dialogEditar" persistent max-width="520">
+    <v-dialog v-model="dialogEditarProduto" persistent max-width="720">
       <v-card>
         <v-card-title class="d-flex align-center">
-          <v-icon class="mr-2">mdi-account-edit</v-icon>
-          Editar Usuário
+          <v-icon class="mr-2">mdi-pencil-box</v-icon>
+          Editar Produto
           <v-spacer />
-          <v-btn icon variant="text" @click="fecharDialogEditar" :disabled="salvando">
+          <v-btn icon variant="text" @click="fecharDialogEditarProduto" :disabled="salvandoProduto">
             <v-icon>mdi-close</v-icon>
           </v-btn>
         </v-card-title>
 
         <v-card-text>
-          <v-form ref="formEditarRef" v-model="formEditarValido">
-            <v-text-field
-              v-model="form.nome"
-              label="Nome"
-              :rules="[rules.obrigatorio]"
-              prepend-inner-icon="mdi-account"
-              clearable
-            />
-            <v-text-field
-              v-model="form.email"
-              label="E-mail"
-              type="email"
-              :rules="[rules.obrigatorio, rules.email]"
-              prepend-inner-icon="mdi-email"
-              clearable
-            />
-            <v-select
-              v-model="form.cargo"
-              :items="cargosDisponiveis"
-              label="Cargo"
-              :rules="[rules.obrigatorio]"
-              prepend-inner-icon="mdi-badge-account-horizontal"
-              hint="Escolha o nível de acesso"
-              persistent-hint
-            />
-            <v-text-field
-              v-model="form.senha"
-              label="Senha (opcional)"
-              type="password"
-              prepend-inner-icon="mdi-lock"
-              hint="Se deixar vazio, a senha atual permanece."
-              persistent-hint
-              clearable
-            />
+          <v-form ref="formEditarProdutoRef" v-model="formEditarProdutoValido">
+            <div class="d-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+              <v-text-field v-model="formProduto.codigo" label="Código" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-barcode" />
+              <v-text-field v-model="formProduto.capacidade_estatica" label="Capacidade Estática" type="number" prepend-inner-icon="mdi-weight-kilogram" />
+              <v-text-field v-model="formProduto.capacidade_trabalho" label="Capacidade de Trabalho" type="number" prepend-inner-icon="mdi-dumbbell" />
+              <v-text-field v-model="formProduto.reducao" label="Redução" prepend-inner-icon="mdi-cog" />
+              <v-text-field v-model="formProduto.tipo_acionamento" label="Tipo de Acionamento" prepend-inner-icon="mdi-engine" />
+              <v-text-field v-model="formProduto.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
+              <v-text-field v-model="formProduto.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
+              <v-text-field v-model="formProduto.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
+              <v-text-field v-model="formProduto.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-check-circle" />
+              <v-text-field v-model="formProduto.base" label="Base" prepend-inner-icon="mdi-archive" />
+              <v-text-field v-model="formProduto.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
+            </div>
           </v-form>
         </v-card-text>
 
         <v-card-actions class="px-4 pb-4">
           <v-spacer />
-          <v-btn variant="text" @click="fecharDialogEditar" :disabled="salvando">Cancelar</v-btn>
-          <v-btn color="primary" @click="salvarEdicao" :loading="salvando" :disabled="!formEditarValido">
+          <v-btn variant="text" @click="fecharDialogEditarProduto" :disabled="salvandoProduto">Cancelar</v-btn>
+          <v-btn color="primary" @click="salvarEdicaoProduto" :loading="salvandoProduto" :disabled="!formEditarProdutoValido">
+            <v-icon class="mr-2">mdi-content-save</v-icon>
+            Salvar
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- ====== DIALOGS USUÁRIOS ====== -->
+    <v-dialog v-model="dialogCriarUsuario" persistent max-width="520">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <v-icon class="mr-2">mdi-account-plus</v-icon>
+          Novo Usuário
+          <v-spacer />
+          <v-btn icon variant="text" @click="fecharDialogCriarUsuario" :disabled="criandoUsuario">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+
+        <v-card-text>
+          <v-form ref="formCriarUsuarioRef" v-model="formCriarUsuarioValido">
+            <v-text-field v-model="formCriarUsuario.nome" label="Nome" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-account" clearable />
+            <v-text-field v-model="formCriarUsuario.email" label="E-mail" type="email" :rules="[rules.obrigatorio, rules.email]" prepend-inner-icon="mdi-email" clearable />
+            <v-select v-model="formCriarUsuario.cargo" :items="cargosDisponiveis" label="Cargo" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-badge-account-horizontal" hint="Escolha o nível de acesso" persistent-hint />
+            <v-text-field v-model="formCriarUsuario.senha" label="Senha" type="password" :rules="[rules.obrigatorio, rules.senhaMin]" prepend-inner-icon="mdi-lock" clearable />
+          </v-form>
+        </v-card-text>
+
+        <v-card-actions class="px-4 pb-4">
+          <v-spacer />
+          <v-btn variant="text" @click="fecharDialogCriarUsuario" :disabled="criandoUsuario">Cancelar</v-btn>
+          <v-btn color="primary" @click="salvarCriacaoUsuario" :loading="criandoUsuario" :disabled="!formCriarUsuarioValido">
+            <v-icon class="mr-2">mdi-content-save</v-icon>
+            Criar
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="dialogEditarUsuario" persistent max-width="520">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <v-icon class="mr-2">mdi-account-edit</v-icon>
+          Editar Usuário
+          <v-spacer />
+          <v-btn icon variant="text" @click="fecharDialogEditarUsuario" :disabled="salvandoUsuario">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+
+        <v-card-text>
+          <v-form ref="formEditarUsuarioRef" v-model="formEditarUsuarioValido">
+            <v-text-field v-model="formUsuario.nome" label="Nome" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-account" clearable />
+            <v-text-field v-model="formUsuario.email" label="E-mail" type="email" :rules="[rules.obrigatorio, rules.email]" prepend-inner-icon="mdi-email" clearable />
+            <v-select v-model="formUsuario.cargo" :items="cargosDisponiveis" label="Cargo" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-badge-account-horizontal" hint="Escolha o nível de acesso" persistent-hint />
+            <v-text-field v-model="formUsuario.senha" label="Senha (opcional)" type="password" prepend-inner-icon="mdi-lock" hint="Se deixar vazio, a senha atual permanece." persistent-hint clearable />
+          </v-form>
+        </v-card-text>
+
+        <v-card-actions class="px-4 pb-4">
+          <v-spacer />
+          <v-btn variant="text" @click="fecharDialogEditarUsuario" :disabled="salvandoUsuario">Cancelar</v-btn>
+          <v-btn color="primary" @click="salvarEdicaoUsuario" :loading="salvandoUsuario" :disabled="!formEditarUsuarioValido">
             <v-icon class="mr-2">mdi-content-save</v-icon>
             Salvar
           </v-btn>
@@ -195,23 +344,194 @@
 
 <script setup>
 import axios from 'axios'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import router from './router'
 
-const usuarios = ref([])
-const carregando = ref(false)
-const deletandoId = ref(null)
+/** ===== Controle de abas ===== */
+const aba = ref('produtos') // 'produtos' | 'usuarios'
 
+/** ===== Snackbar ===== */
 const snack = ref({ visivel: false, msg: '', cor: 'success' })
 const notify = (msg, cor = 'success') => (snack.value = { visivel: true, msg, cor })
 
-const cargosDisponiveis = ['ADMIN', 'USUARIO']
+/** ===== PRODUTOS ===== */
+const produtos = ref([])
+const carregandoProdutos = ref(false)
+const deletandoProdutoId = ref(null)
+const buscaProduto = ref('')
 
-/* ===== LISTA ===== */
+const produtosFiltrados = computed(() => {
+  if (!buscaProduto.value?.trim()) return produtos.value
+  const q = buscaProduto.value.toLowerCase()
+  return produtos.value.filter(p =>
+    String(p.codigo || '').toLowerCase().includes(q) ||
+    String(p.tipo_acionamento || '').toLowerCase().includes(q) ||
+    String(p.base || '').toLowerCase().includes(q)
+  )
+})
+
+const placeholderImg =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#f5f5f5" offset="0"/>
+        <stop stop-color="#e9ecef" offset="1"/>
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#g)"/>
+    <g fill="#b0b0b0" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+      <text x="50%" y="50%" font-size="28" dy="-8">Foto do produto</text>
+    </g>
+  </svg>`)
+
+const listarProdutos = async () => {
+  const token = localStorage.getItem('token')
+  try {
+    carregandoProdutos.value = true
+    const res = await axios.get('http://localhost:8080/produto', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    produtos.value = data.map(p => ({ imagem_url: '', ...p }))
+  } catch (err) {
+    console.error('Erro ao listar produtos:', err)
+    notify('Erro ao listar produtos', 'error')
+  } finally {
+    carregandoProdutos.value = false
+  }
+}
+
+const excluirProduto = async (id) => {
+  const token = localStorage.getItem('token')
+  if (!window.confirm('Tem certeza que deseja excluir este produto?')) return
+  try {
+    deletandoProdutoId.value = id
+    await axios.delete(`http://localhost:8080/produto/delete/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    notify('Produto excluído com sucesso 🎯')
+    await listarProdutos()
+  } catch (err) {
+    console.error('Erro ao excluir produto:', err)
+    notify('Erro ao excluir produto', 'error')
+  } finally {
+    deletandoProdutoId.value = null
+  }
+}
+
+/* Dialog criar/editar produto */
+const dialogCriarProduto = ref(false)
+const dialogEditarProduto = ref(false)
+const criandoProduto = ref(false)
+const salvandoProduto = ref(false)
+const formCriarProdutoRef = ref(null)
+const formEditarProdutoRef = ref(null)
+const formCriarProdutoValido = ref(false)
+const formEditarProdutoValido = ref(false)
+const produtoAtualId = ref(null)
+
+const formCriarProduto = ref({
+  codigo: '',
+  capacidade_estatica: '',
+  capacidade_trabalho: '',
+  reducao: '',
+  tipo_acionamento: '',
+  bucha_fixacao_altura: '',
+  curso_mm: '',
+  tipo_bucha: '',
+  bucha_avulsa: '',
+  base: '',
+  imagem_url: ''
+})
+const formProduto = ref({ ...formCriarProduto.value })
+
+const abrirDialogCriarProduto = () => (dialogCriarProduto.value = true)
+const fecharDialogCriarProduto = () => {
+  dialogCriarProduto.value = false
+  formCriarProduto.value = {
+    codigo: '', capacidade_estatica: '', capacidade_trabalho: '', reducao: '',
+    tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '',
+    bucha_avulsa: '', base: '', imagem_url: ''
+  }
+  formCriarProdutoRef.value?.resetValidation?.()
+}
+const salvarCriacaoProduto = async () => {
+  const token = localStorage.getItem('token')
+  const ok = await formCriarProdutoRef.value?.validate()
+  if (!ok || ok.valid === false) return
+  try {
+    criandoProduto.value = true
+    await axios.post('http://localhost:8080/produto/cadastro', formCriarProduto.value, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    notify('Produto criado com sucesso ✅')
+    await listarProdutos()
+    fecharDialogCriarProduto()
+  } catch (err) {
+    console.error('Erro ao criar produto:', err)
+    notify('Erro ao criar produto', 'error')
+  } finally {
+    criandoProduto.value = false
+  }
+}
+
+const abrirDialogEditarProduto = (p) => {
+  produtoAtualId.value = p.id || p.codigo
+  formProduto.value = {
+    codigo: p.codigo ?? '',
+    capacidade_estatica: p.capacidade_estatica ?? '',
+    capacidade_trabalho: p.capacidade_trabalho ?? '',
+    reducao: p.reducao ?? '',
+    tipo_acionamento: p.tipo_acionamento ?? '',
+    bucha_fixacao_altura: p.bucha_fixacao_altura ?? '',
+    curso_mm: p.curso_mm ?? '',
+    tipo_bucha: p.tipo_bucha ?? '',
+    bucha_avulsa: p.bucha_avulsa ?? '',
+    base: p.base ?? '',
+    imagem_url: p.imagem_url ?? ''
+  }
+  dialogEditarProduto.value = true
+}
+const fecharDialogEditarProduto = () => {
+  dialogEditarProduto.value = false
+  produtoAtualId.value = null
+  formProduto.value = { ...formCriarProduto.value }
+  formEditarProdutoRef.value?.resetValidation?.()
+}
+const salvarEdicaoProduto = async () => {
+  const token = localStorage.getItem('token')
+  const ok = await formEditarProdutoRef.value?.validate()
+  if (!ok || ok.valid === false) return
+  try {
+    salvandoProduto.value = true
+    await axios.put(
+      `http://localhost:8080/produto/${produtoAtualId.value}`,
+      formProduto.value,
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    notify('Produto atualizado com sucesso ✅')
+    await listarProdutos()
+    fecharDialogEditarProduto()
+  } catch (err) {
+    console.error('Erro ao atualizar produto:', err)
+    notify('Erro ao atualizar produto', 'error')
+  } finally {
+    salvandoProduto.value = false
+  }
+}
+
+/** ===== USUÁRIOS ===== */
+const usuarios = ref([])
+const carregandoUsuarios = ref(false)
+const deletandoUsuarioId = ref(null)
+const cargosDisponiveis = ['ADMIN', 'USUARIO', 'ENGENHARIA']
+
 const listarUsuarios = async () => {
   const token = localStorage.getItem('token')
   try {
-    carregando.value = true
+    carregandoUsuarios.value = true
     const res = await axios.get('http://localhost:8080/usuario', {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -220,16 +540,15 @@ const listarUsuarios = async () => {
     console.error('Erro ao listar usuários:', err)
     notify('Erro ao listar usuários', 'error')
   } finally {
-    carregando.value = false
+    carregandoUsuarios.value = false
   }
 }
 
-/* ===== DELETE ===== */
 const excluirUsuario = async (id) => {
   const token = localStorage.getItem('token')
   if (!window.confirm('Tem certeza que deseja excluir este usuário?')) return
   try {
-    deletandoId.value = id
+    deletandoUsuarioId.value = id
     await axios.delete(`http://localhost:8080/usuario/delete/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -239,101 +558,81 @@ const excluirUsuario = async (id) => {
     console.error('Erro ao excluir usuário:', err)
     notify('Erro ao excluir usuário', 'error')
   } finally {
-    deletandoId.value = null
+    deletandoUsuarioId.value = null
   }
 }
 
-/* ===== CRIAR ===== */
-const dialogCriar = ref(false)
-const criando = ref(false)
-const formCriarRef = ref(null)
-const formCriarValido = ref(false)
-const formCriar = ref({
-  nome: '',
-  email: '',
-  cargo: 'USUARIO',
-  senha: '',
-})
+/* Dialog criar/editar usuário */
+const dialogCriarUsuario = ref(false)
+const dialogEditarUsuario = ref(false)
+const criandoUsuario = ref(false)
+const salvandoUsuario = ref(false)
+const formCriarUsuarioRef = ref(null)
+const formEditarUsuarioRef = ref(null)
+const formCriarUsuarioValido = ref(false)
+const formEditarUsuarioValido = ref(false)
+const usuarioAtualId = ref(null)
 
-const abrirDialogCriar = () => {
-  dialogCriar.value = true
+const formCriarUsuario = ref({ nome: '', email: '', cargo: 'USUARIO', senha: '' })
+const formUsuario = ref({ nome: '', email: '', cargo: 'USUARIO', senha: '' })
+
+const abrirDialogCriarUsuario = () => (dialogCriarUsuario.value = true)
+const fecharDialogCriarUsuario = () => {
+  dialogCriarUsuario.value = false
+  formCriarUsuario.value = { nome: '', email: '', cargo: 'USUARIO', senha: '' }
+  formCriarUsuarioRef.value?.resetValidation?.()
 }
-
-const fecharDialogCriar = () => {
-  dialogCriar.value = false
-  formCriar.value = { nome: '', email: '', cargo: 'USUARIO', senha: '' }
-  formCriarRef.value?.resetValidation?.()
-}
-
-const salvarCriacao = async () => {
+const salvarCriacaoUsuario = async () => {
   const token = localStorage.getItem('token')
-  const ok = await formCriarRef.value?.validate()
+  const ok = await formCriarUsuarioRef.value?.validate()
   if (!ok || ok.valid === false) return
-
-  const payload = {
-    nome: formCriar.value.nome,
-    email: formCriar.value.email,
-    cargo: formCriar.value.cargo,
-    senha: formCriar.value.senha,
-  }
-
   try {
-    criando.value = true
-    await axios.post('http://localhost:8080/usuario', payload, {
+    criandoUsuario.value = true
+    await axios.post('http://localhost:8080/usuario/cadastro', formCriarUsuario.value, {
       headers: { Authorization: `Bearer ${token}` },
     })
     notify('Usuário criado com sucesso ✅')
     await listarUsuarios()
-    fecharDialogCriar()
+    fecharDialogCriarUsuario()
   } catch (err) {
     console.error('Erro ao criar usuário:', err)
     notify('Erro ao criar usuário', 'error')
   } finally {
-    criando.value = false
+    criandoUsuario.value = false
   }
 }
 
-/* ===== EDITAR ===== */
-const dialogEditar = ref(false)
-const salvando = ref(false)
-const formEditarRef = ref(null)
-const formEditarValido = ref(false)
-const usuarioAtualId = ref(null)
-const form = ref({ nome: '', email: '', cargo: 'USUARIO', senha: '' })
-
-const abrirDialogEditar = (usuario) => {
-  usuarioAtualId.value = usuario.id
-  form.value = {
-    nome: usuario.nome ?? '',
-    email: usuario.email ?? '',
-    cargo: (usuario.cargo ?? usuario.role ?? 'USUARIO').toString().toUpperCase(),
-    senha: '',
+const abrirDialogEditarUsuario = (u) => {
+  usuarioAtualId.value = u.id
+  formUsuario.value = {
+    nome: u.nome ?? '',
+    email: u.email ?? '',
+    cargo: (u.cargo ?? u.role ?? 'USUARIO').toString().toUpperCase(),
+    senha: ''
   }
-  if (!cargosDisponiveis.includes(form.value.cargo)) form.value.cargo = 'USUARIO'
-  dialogEditar.value = true
+  if (!cargosDisponiveis.includes(formUsuario.value.cargo)) formUsuario.value.cargo = 'USUARIO'
+  dialogEditarUsuario.value = true
 }
-
-const fecharDialogEditar = () => {
-  dialogEditar.value = false
+const fecharDialogEditarUsuario = () => {
+  dialogEditarUsuario.value = false
   usuarioAtualId.value = null
-  form.value = { nome: '', email: '', cargo: 'USUARIO', senha: '' }
-  formEditarRef.value?.resetValidation?.()
+  formUsuario.value = { nome: '', email: '', cargo: 'USUARIO', senha: '' }
+  formEditarUsuarioRef.value?.resetValidation?.()
 }
-
-const salvarEdicao = async () => {
+const salvarEdicaoUsuario = async () => {
   const token = localStorage.getItem('token')
-  const ok = await formEditarRef.value?.validate()
+  const ok = await formEditarUsuarioRef.value?.validate()
   if (!ok || ok.valid === false) return
 
   const payload = {
-    nome: form.value.nome,
-    email: form.value.email,
-    cargo: form.value.cargo,
+    nome: formUsuario.value.nome,
+    email: formUsuario.value.email,
+    cargo: formUsuario.value.cargo,
   }
-  if (form.value.senha?.trim()) payload.senha = form.value.senha
+  if (formUsuario.value.senha?.trim()) payload.senha = formUsuario.value.senha
 
   try {
-    salvando.value = true
+    salvandoUsuario.value = true
     await axios.put(
       `http://localhost:8080/usuario/update/${usuarioAtualId.value}`,
       payload,
@@ -341,16 +640,16 @@ const salvarEdicao = async () => {
     )
     notify('Usuário atualizado com sucesso ✅')
     await listarUsuarios()
-    fecharDialogEditar()
+    fecharDialogEditarUsuario()
   } catch (err) {
     console.error('Erro ao atualizar usuário:', err)
     notify('Erro ao atualizar usuário', 'error')
   } finally {
-    salvando.value = false
+    salvandoUsuario.value = false
   }
 }
 
-/* ===== REGRAS, LOGOUT, INIT ===== */
+/** ===== Regras, logout, init ===== */
 const rules = {
   obrigatorio: (v) => !!v || 'Campo obrigatório',
   email: (v) => /.+@.+\..+/.test(v) || 'E-mail inválido',
@@ -362,5 +661,20 @@ const logout = () => {
   router.push('/')
 }
 
-onMounted(() => listarUsuarios())
+// Carrega a lista da aba ativa ao entrar/trocar
+onMounted(() => {
+  if (aba.value === 'produtos') listarProdutos()
+  else listarUsuarios()
+})
+watch(aba, (nova) => {
+  if (nova === 'produtos') listarProdutos()
+  else listarUsuarios()
+})
 </script>
+
+<style scoped>
+.d-grid { display: grid; }
+.product-card { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; }
+.product-card .v-card-item { padding-top: 12px; padding-bottom: 8px; }
+.gap-1 { gap: 6px; }
+</style>

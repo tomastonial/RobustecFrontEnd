@@ -47,6 +47,9 @@ const fazerLogin = async () => {
 
     const dados = response.data;
     localStorage.setItem('token', dados.token);
+    localStorage.setItem('id', dados.id);
+    console.log(dados.id);
+    
     if(dados.role === 'ADMIN') {
       router.push('/admin');
     }
@@ -58,7 +61,6 @@ const fazerLogin = async () => {
     }
   } catch (error) {
     alert('Login ou senha incorretos.');
-    console.error('Erro ao fazer login:', error);
   }
 }; 
 
