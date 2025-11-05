@@ -1,3 +1,4 @@
+import './styles/settings.scss'
 import App from './App.vue'
 import { createApp } from 'vue'
 import 'unfonts.css'

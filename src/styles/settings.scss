@@ -1,10 +1,42 @@
-/**
- * src/styles/settings.scss
- *
- * Configures SASS variables and Vuetify overwrites
- */
+/* Brand tokens — Robustec */
+:root{
+  --brand-900:#1B3526; /* primária escura */
+  --brand-600:#DA471F; /* CTA/acento 1 */
+  --brand-500:#F58220; /* acento 2 / avisos */
+  --brand-400:#7DAD46; /* sucesso / selos */
+  --ink:#0B0B0B;
+  --paper:#FFFFFF;
+  --surface:#F5F7F5;
+}
 
-// https://vuetifyjs.com/features/sass-variables/`
-// @use 'vuetify/settings' with (
-//   $color-pack: false
-// );
+html, body, #app{ height:100%; }
+
+body{
+  font-family: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, 'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tweaks: Vuetify base */
+.v-application { font-family: inherit; }
+
+/* Buttons */
+.v-btn--variant-elevated, .v-btn--variant-flat{
+  text-transform: none;
+  letter-spacing: .2px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+/* App bar */
+.v-app-bar{
+  background: var(--brand-900) !important;
+  color: #fff !important;
+}
+
+/* Cards */
+.v-card{
+  border-radius: 16px;
+}

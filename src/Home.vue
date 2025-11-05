@@ -5,18 +5,12 @@
         Olá, {{ perfil?.nome || 'Usuário' }} 👋
       </v-app-bar-title>
 
-      <v-btn-toggle
-        v-model="aba"
-        class="ml-6"
-        variant="outlined"
-        density="comfortable"
-        mandatory
-      >
-        <v-btn value="produtos">
+      <v-btn-toggle v-model="aba" class="ml-6" variant="outlined" density="comfortable" mandatory>
+        <v-btn value="produtos" class="text-white">
           <v-icon class="mr-1">mdi-package-variant</v-icon>
           Produtos
         </v-btn>
-        <v-btn value="perfil">
+        <v-btn value="perfil" class="text-white">
           <v-icon class="mr-1">mdi-account</v-icon>
           Meu Perfil
         </v-btn>
@@ -24,14 +18,13 @@
 
       <v-spacer />
 
-      <v-btn @click="logout" class="ml-auto">
+      <v-btn @click="logout" class="ml-auto white--text" color="error" variant="outlined">
         <v-icon class="mr-2 mt-1">mdi-logout</v-icon>
         LOGOUT
       </v-btn>
     </v-app-bar>
 
     <v-container class="py-4">
-
       <!-- ======== ABA PRODUTOS ======== -->
       <v-card v-if="aba === 'produtos'">
         <v-card-title class="d-flex align-center">
@@ -44,32 +37,78 @@
           </v-btn>
         </v-card-title>
 
+        <v-card-subtitle class="pt-2">
+          <v-row dense>
+            <v-col cols="12" sm="4" md="3">
+              <v-select v-model="filtros.categoria" :items="categoriasDisponiveis" label="Categoria" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.codigo" label="Código" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.capacidade_estatica" label="Capacidade Estática" type="number" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.capacidade_trabalho" label="Capacidade de Trabalho" type="number"
+                clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.reducao" label="Redução" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.tipo_acionamento" label="Tipo de Acionamento" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.bucha_fixacao_altura" label="Altura da Bucha de Fixação" type="number"
+                clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.curso_mm" label="Curso (mm)" type="number" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.tipo_bucha" label="Tipo de Bucha" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.bucha_avulsa" label="Bucha Avulsa" clearable />
+            </v-col>
+
+            <v-col cols="12" sm="4" md="3">
+              <v-text-field v-model="filtros.base" label="Base" clearable />
+            </v-col>
+
+            <v-col cols="12" class="d-flex gap-2">
+              <v-btn color="primary" @click="filtrarProdutos" :loading="carregando">
+                <v-icon class="mr-1">mdi-filter</v-icon> Filtrar
+              </v-btn>
+
+              <v-btn color="secondary" variant="tonal" @click="limparFiltros">
+                <v-icon class="mr-1">mdi-filter-remove</v-icon> Limpar Filtros
+              </v-btn>
+            </v-col>
+          </v-row>
+        </v-card-subtitle>
+
         <v-card-text>
-          <v-text-field
-            v-model="busca"
-            label="Buscar por código, tipo ou base"
-            prepend-inner-icon="mdi-magnify"
-            class="mb-4"
-            clearable
-          />
+          <v-text-field v-model="busca" label="Buscar por código, tipo ou base" prepend-inner-icon="mdi-magnify"
+            class="mb-4" clearable />
 
           <v-row v-if="produtosFiltrados.length" dense>
-            <v-col
-              v-for="p in produtosFiltrados"
-              :key="p.id || p.codigo"
-              cols="12" sm="6" md="4"
-            >
+            <v-col v-for="p in produtosFiltrados" :key="p.id || p.codigo" cols="12" sm="6" md="4">
               <v-card class="product-card h-100" @click="abrirDetalhe(p)" hover>
-                <v-img
-                  :src="p.imagem_url || placeholderImg"
-                  :alt="`Imagem do produto ${p.codigo || ''}`"
-                  class="rounded-t-xl"
-                  aspect-ratio="1"
-                  cover
-                >
+                <v-img :src="p._imgError ? placeholderImg : resolverImagem(p.url_imagem)" aspect-ratio="1" cover
+                  @error="p._imgError = true">
                   <template #placeholder>
-                    <div class="d-flex fill-height align-center justify-center">
-                      <v-progress-circular indeterminate />
+                    <div style="height:100%; display:flex; align-items:center; justify-content:center">
+                      <span v-if="!p.url_imagem">Sem imagem</span>
                     </div>
                   </template>
                 </v-img>
@@ -95,13 +134,7 @@
             </v-col>
           </v-row>
 
-          <v-alert
-            v-else
-            type="info"
-            variant="tonal"
-            title="Nada por aqui"
-            text="Nenhum produto encontrado."
-          />
+          <v-alert v-else type="info" variant="tonal" title="Nada por aqui" text="Nenhum produto encontrado." />
         </v-card-text>
       </v-card>
 
@@ -129,7 +162,8 @@
                 </v-list-item>
                 <v-list-item>
                   <v-list-item-title class="font-weight-bold">Cargo</v-list-item-title>
-                  <v-list-item-subtitle>{{ (perfil?.cargo ?? perfil?.role ?? 'USUARIO').toString().toUpperCase() }}</v-list-item-subtitle>
+                  <v-list-item-subtitle>{{ (perfil?.cargo ?? perfil?.role ?? 'USUARIO').toString().toUpperCase()
+                  }}</v-list-item-subtitle>
                 </v-list-item>
               </v-list>
             </v-col>
@@ -145,10 +179,11 @@
           <div class="text-subtitle-1 font-weight-bold">
             {{ produtoSelecionado?.codigo || 'Produto' }}
           </div>
-          <v-spacer/>
+          <v-spacer />
+          <v-chip size="small" variant="tonal" class="mr-1">{{ produtoSelecionado?.categoria || '—' }}</v-chip>
           <v-chip size="small" variant="tonal" class="mr-1">{{ produtoSelecionado?.base || '—' }}</v-chip>
           <v-chip size="small" variant="tonal">{{ produtoSelecionado?.tipo_acionamento || '—' }}</v-chip>
-          <v-btn icon variant="text" @click="dialogDetalhe=false">
+          <v-btn icon variant="text" @click="dialogDetalhe = false">
             <v-icon>mdi-close</v-icon>
           </v-btn>
         </v-card-title>
@@ -158,27 +193,56 @@
         <v-card-text>
           <v-row>
             <v-col cols="12" md="6">
-              <v-img
-                :src="produtoSelecionado?.imagem_url || placeholderImg"
-                :alt="`Imagem do produto ${produtoSelecionado?.codigo || ''}`"
-                aspect-ratio="1"
-                cover
-                class="rounded-lg"
-              />
+              <v-img :src="imgSrcProdutoSelecionado" :alt="`Imagem do produto ${produtoSelecionado?.codigo || ''}`"
+                aspect-ratio="1" cover class="rounded-lg" @error="imgError = true" />
             </v-col>
             <v-col cols="12" md="6">
               <v-table density="comfortable">
                 <tbody>
-                  <tr><th class="text-left">Código</th><td>{{ produtoSelecionado?.codigo || '—' }}</td></tr>
-                  <tr><th class="text-left">Base</th><td>{{ produtoSelecionado?.base || '—' }}</td></tr>
-                  <tr><th class="text-left">Tipo de Acionamento</th><td>{{ produtoSelecionado?.tipo_acionamento || '—' }}</td></tr>
-                  <tr><th class="text-left">Cap. Estática</th><td>{{ produtoSelecionado?.capacidade_estatica ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Cap. Trabalho</th><td>{{ produtoSelecionado?.capacidade_trabalho ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Redução</th><td>{{ produtoSelecionado?.reducao ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Curso (mm)</th><td>{{ produtoSelecionado?.curso_mm ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Bucha Fixação Altura</th><td>{{ produtoSelecionado?.bucha_fixacao_altura ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Tipo de Bucha</th><td>{{ produtoSelecionado?.tipo_bucha ?? '—' }}</td></tr>
-                  <tr><th class="text-left">Bucha Avulsa</th><td>{{ (produtoSelecionado?.bucha_avulsa ?? 'NAO').toString().toUpperCase() }}</td></tr>
+                  <tr>
+                    <th class="text-left">Código</th>
+                    <td>{{ produtoSelecionado?.codigo || '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Categoria</th>
+                    <td>{{ produtoSelecionado?.categoria || '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Base</th>
+                    <td>{{ produtoSelecionado?.base || '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Tipo de Acionamento</th>
+                    <td>{{ produtoSelecionado?.tipo_acionamento || '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Cap. Estática</th>
+                    <td>{{ produtoSelecionado?.capacidade_estatica ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Cap. Trabalho</th>
+                    <td>{{ produtoSelecionado?.capacidade_trabalho ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Redução</th>
+                    <td>{{ produtoSelecionado?.reducao ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Curso (mm)</th>
+                    <td>{{ produtoSelecionado?.curso_mm ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Bucha Fixação Altura</th>
+                    <td>{{ produtoSelecionado?.bucha_fixacao_altura ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Tipo de Bucha</th>
+                    <td>{{ produtoSelecionado?.tipo_bucha ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th class="text-left">Bucha Avulsa</th>
+                    <td>{{ (produtoSelecionado?.bucha_avulsa ?? '—') }}</td>
+                  </tr>
                 </tbody>
               </v-table>
             </v-col>
@@ -187,14 +251,13 @@
 
         <v-card-actions class="px-4 pb-4">
           <v-spacer />
-          <v-btn color="primary" variant="tonal" @click="dialogDetalhe=false">
+          <v-btn color="primary" variant="tonal" @click="dialogDetalhe = false">
             Fechar
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
 
-    <!-- Snackbar -->
     <v-snackbar v-model="snack.visivel" :color="snack.cor" timeout="2500">
       {{ snack.msg }}
     </v-snackbar>
@@ -210,42 +273,57 @@ import router from './router'
 const route = useRoute()
 
 /* ===== ABA ===== */
-const aba = ref('produtos') // 'produtos' | 'perfil'
+const aba = ref('produtos')
 
-/* ===== PERFIL DO USUÁRIO ===== */
 const perfil = ref(null)
 const carregandoPerfil = ref(false)
 
-/* Helper: descobre o ID do usuário */
+const getAuthHeader = () => {
+  const raw = localStorage.getItem('token') || ''
+  let token = raw
+  try { token = JSON.parse(raw) } catch { }
+  token = String(token)
+    .replace(/^Bearer\s+/i, '')
+    .replace(/^"(.*)"$/, '$1')
+    .trim()
+  return token ? `Bearer ${token}` : ''
+}
+
+const handleAxiosError = (err, fallbackMsg = 'Erro inesperado') => {
+  const status = err?.response?.status
+  if (status === 401) {
+    notify('Sessão expirada ou inválida. Faça login novamente.', 'error')
+    logout()
+    return
+  }
+  console.error('Erro Axios:', err?.response || err)
+  notify(fallbackMsg, 'error')
+}
+
+/* ===== PERFIL ===== */
 const getCurrentUserId = () => {
-  // 1) pela rota /usuario/:id
   const paramId = route.params?.id
   if (paramId) return String(paramId)
-
-  // 2) pelo localStorage (salva no login)
   const storedId = localStorage.getItem('id')
   if (storedId) return storedId
-
   return null
 }
 
 const carregarPerfil = async () => {
-  const token = localStorage.getItem('token')
   const id = getCurrentUserId()
   if (!id) {
-    console.error('ID do usuário não encontrado. Passe via rota ou salve no localStorage.')
+    console.error('ID do usuário não encontrado.')
     notify('Não foi possível identificar o usuário 😕', 'error')
     return
   }
   try {
     carregandoPerfil.value = true
     const res = await axios.get(`http://localhost:8080/usuario/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: getAuthHeader() },
     })
     perfil.value = res.data
   } catch (err) {
-    console.error('Erro ao carregar perfil:', err)
-    notify('Erro ao carregar perfil', 'error')
+    handleAxiosError(err, 'Erro ao carregar perfil')
   } finally {
     carregandoPerfil.value = false
   }
@@ -254,6 +332,7 @@ const carregarPerfil = async () => {
 /* ===== PRODUTOS ===== */
 const produtos = ref([])
 const carregando = ref(false)
+const carregandoProdutos = ref(false)
 const busca = ref('')
 const dialogDetalhe = ref(false)
 const produtoSelecionado = ref(null)
@@ -273,30 +352,44 @@ const abrirDetalhe = (p) => {
   dialogDetalhe.value = true
 }
 
+const API = 'http://localhost:8080'
+
+const imgError = ref(false)
+
+const imgSrcProdutoSelecionado = computed(() => {
+  const nome = produtoSelecionado?.value
+    ? produtoSelecionado.value.url_imagem
+    : produtoSelecionado?.url_imagem
+  return imgError.value ? placeholderImg : resolverImagem(nome)
+})
+
+const resolverImagem = (nome) =>
+  nome ? `${API}/imagens/${encodeURIComponent(nome)}` : '/no-image.png'
+
 const listarProdutos = async () => {
-  console.log(localStorage.getItem('id'));
-  
   const token = localStorage.getItem('token')
   try {
-    carregando.value = true
+    carregandoProdutos.value = true
     const res = await axios.get('http://localhost:8080/produto', {
       headers: { Authorization: `Bearer ${token}` },
     })
     const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
-    produtos.value = data.map(p => ({ imagem_url: '', ...p })) // garante imagem_url
+
+    produtos.value = data.map(p => ({
+      ...p,
+      imagem_url: resolverImagem(p.url_imagem),
+    }))
   } catch (err) {
     console.error('Erro ao listar produtos:', err)
     notify('Erro ao listar produtos', 'error')
   } finally {
-    carregando.value = false
+    carregandoProdutos.value = false
   }
 }
 
-/* ===== UTIL ===== */
 const snack = ref({ visivel: false, msg: '', cor: 'success' })
 const notify = (msg, cor = 'success') => (snack.value = { visivel: true, msg, cor })
 
-/* Placeholder caso não tenha imagem */
 const placeholderImg =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(`
@@ -316,6 +409,81 @@ const placeholderImg =
 const logout = () => {
   localStorage.removeItem('token')
   router.push('/')
+}
+
+const filtros = ref({
+  codigo: '',
+  capacidade_estatica: null,
+  capacidade_trabalho: null,
+  reducao: '',
+  tipo_acionamento: '',
+  bucha_fixacao_altura: null,
+  curso_mm: null,
+  tipo_bucha: '',
+  bucha_avulsa: '',
+  base: '',
+  categoria: ''
+})
+
+const categoriasDisponiveis = ['Linha Pesada', 'Linha Agrícola']
+
+const isFilled = (v) =>
+  v !== '' && v !== null && v !== undefined && !(typeof v === 'number' && Number.isNaN(v))
+
+const buildParamsFromUI = (f) => {
+  const p = {}
+  if (isFilled(f.codigo)) p.codigo = String(f.codigo).trim()
+  if (isFilled(f.capacidade_estatica)) p.capacidade_estatica = Number(f.capacidade_estatica)
+  if (isFilled(f.capacidade_trabalho)) p.capacidade_trabalho = Number(f.capacidade_trabalho)
+  if (isFilled(f.reducao)) p.reducao = String(f.reducao).trim()
+  if (isFilled(f.tipo_acionamento)) p.tipo_acionamento = String(f.tipo_acionamento).trim()
+  if (isFilled(f.bucha_fixacao_altura)) p.bucha_fixacao_altura = Number(f.bucha_fixacao_altura)
+  if (isFilled(f.curso_mm)) p.curso_mm = Number(f.curso_mm)
+  if (isFilled(f.tipo_bucha)) p.tipo_bucha = String(f.tipo_bucha).trim()
+  if (isFilled(f.bucha_avulsa)) p.bucha_avulsa = String(f.bucha_avulsa).trim()
+  if (isFilled(f.base)) p.base = String(f.base).trim()
+  if (isFilled(f.categoria)) p.categoria = String(f.categoria).trim()
+  return p
+}
+
+const filtrarProdutos = async () => {
+  try {
+    carregando.value = true
+    busca.value = ''
+
+    const params = buildParamsFromUI(filtros.value)
+
+    console.log('GET /produto/filtro?' + new URLSearchParams(params).toString())
+
+    const res = await axios.get('http://localhost:8080/produto/filtro', {
+      params,
+      headers: { Authorization: getAuthHeader() },
+    })
+
+    produtos.value = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    notify('Filtros aplicados ✅')
+  } catch (err) {
+    handleAxiosError(err, 'Erro ao aplicar filtros')
+  } finally {
+    carregando.value = false
+  }
+}
+
+const limparFiltros = () => {
+  filtros.value = {
+    codigo: '',
+    capacidade_estatica: null,
+    capacidade_trabalho: null,
+    reducao: '',
+    tipo_acionamento: '',
+    bucha_fixacao_altura: null,
+    curso_mm: null,
+    tipo_bucha: '',
+    bucha_avulsa: '',
+    base: ''
+  }
+  busca.value = ''
+  listarProdutos()
 }
 
 onMounted(() => {

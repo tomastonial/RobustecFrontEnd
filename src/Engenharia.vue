@@ -2,7 +2,7 @@
   <v-main>
     <v-app-bar>
       <v-app-bar-title>ÁREA DA ENGENHARIA – PRODUTOS</v-app-bar-title>
-      <v-btn @click="logout" class="ml-auto">
+      <v-btn @click="logout" class="ml-auto white--text" color="error" variant="outlined">
         <v-icon class="mr-2 mt-1">mdi-logout</v-icon>
         LOGOUT
       </v-btn>
@@ -25,38 +25,21 @@
       </v-card-title>
 
       <v-card-text>
-        <v-text-field
-          v-model="busca"
-          label="Buscar por código, tipo ou base"
-          prepend-inner-icon="mdi-magnify"
-          class="mb-4"
-          clearable
-        />
+        <v-text-field v-model="busca" label="Buscar por código, tipo ou base" prepend-inner-icon="mdi-magnify"
+          class="mb-4" clearable />
 
-        <!-- GRID DE LOJA -->
         <v-row v-if="produtosFiltrados.length" dense>
-          <v-col
-            v-for="p in produtosFiltrados"
-            :key="p.id || p.codigo"
-            cols="12" sm="6" md="4"
-          >
+          <v-col v-for="p in produtosFiltrados" :key="p.id || p.codigo" cols="12" sm="6" md="4">
             <v-card class="product-card h-100">
-              <!-- Imagem do produto -->
-              <v-img
-                :src="p.imagem_url || placeholderImg"
-                :alt="`Imagem do produto ${p.codigo || ''}`"
-                class="rounded-t-xl"
-                aspect-ratio="1"
-                cover
-              >
+              <v-img :src="p._imgError ? placeholderImg : resolverImagem(p.url_imagem)" aspect-ratio="1" cover
+                @error="p._imgError = true">
                 <template #placeholder>
-                  <div class="d-flex fill-height align-center justify-center">
-                    <v-progress-circular indeterminate />
+                  <div style="height:100%; display:flex; align-items:center; justify-content:center">
+                    <span v-if="!p.url_imagem">Sem imagem</span>
                   </div>
                 </template>
               </v-img>
 
-              <!-- Conteúdo -->
               <v-card-item>
                 <div class="d-flex align-center justify-space-between">
                   <div class="text-subtitle-1 font-weight-bold">
@@ -75,24 +58,15 @@
               </v-card-item>
 
               <v-card-actions class="pt-0">
-                <v-btn
-                  density="comfortable"
-                  variant="tonal"
-                  @click="abrirDialogEditar(p)"
-                >
+                <v-btn density="comfortable" variant="tonal" @click="abrirDialogEditar(p)">
                   <v-icon class="mr-1">mdi-pencil</v-icon>
                   Editar
                 </v-btn>
 
                 <v-spacer />
 
-                <v-btn
-                  density="comfortable"
-                  variant="text"
-                  :disabled="deletandoId === (p.id || p.codigo)"
-                  :loading="deletandoId === (p.id || p.codigo)"
-                  @click="excluirProduto(p.id || p.codigo)"
-                >
+                <v-btn density="comfortable" variant="text" :disabled="deletandoId === (p.id || p.codigo)"
+                  :loading="deletandoId === (p.id || p.codigo)" @click="excluirProduto(p.id || p.codigo)">
                   <v-icon color="red">mdi-delete</v-icon>
                 </v-btn>
               </v-card-actions>
@@ -100,17 +74,10 @@
           </v-col>
         </v-row>
 
-        <v-alert
-          v-else
-          type="info"
-          variant="tonal"
-          title="Nada por aqui"
-          text="Nenhum produto encontrado."
-        />
+        <v-alert v-else type="info" variant="tonal" title="Nada por aqui" text="Nenhum produto encontrado." />
       </v-card-text>
     </v-card>
 
-    <!-- DIALOG CRIAR PRODUTO -->
     <v-dialog v-model="dialogCriar" persistent max-width="720">
       <v-card>
         <v-card-title class="d-flex align-center">
@@ -125,18 +92,27 @@
         <v-card-text>
           <v-form ref="formCriarRef" v-model="formCriarValido">
             <div class="d-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
-              <v-text-field v-model="formCriar.codigo" label="Código" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-barcode" />
-              <v-text-field v-model="formCriar.capacidade_estatica" label="Capacidade Estática" type="number" prepend-inner-icon="mdi-weight-kilogram" />
-              <v-text-field v-model="formCriar.capacidade_trabalho" label="Capacidade de Trabalho" type="number" prepend-inner-icon="mdi-dumbbell" />
+              <v-select v-model="formCriar.categoria" :items="['Linha Pesada', 'Linha Agrícola']" label="Categoria"
+                prepend-inner-icon="mdi-tag-multiple" />
+              <v-text-field v-model="formCriar.codigo" label="Código" :rules="[rules.obrigatorio]"
+                prepend-inner-icon="mdi-barcode" />
+              <v-text-field v-model="formCriar.capacidade_estatica" label="Capacidade Estática" type="number"
+                prepend-inner-icon="mdi-weight-kilogram" />
+              <v-text-field v-model="formCriar.capacidade_trabalho" label="Capacidade de Trabalho" type="number"
+                prepend-inner-icon="mdi-dumbbell" />
               <v-text-field v-model="formCriar.reducao" label="Redução" prepend-inner-icon="mdi-cog" />
-              <v-text-field v-model="formCriar.tipo_acionamento" label="Tipo de Acionamento" prepend-inner-icon="mdi-engine" />
-              <v-text-field v-model="formCriar.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
-              <v-text-field v-model="formCriar.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
+              <v-text-field v-model="formCriar.tipo_acionamento" label="Tipo de Acionamento"
+                prepend-inner-icon="mdi-engine" />
+              <v-text-field v-model="formCriar.bucha_fixacao_altura" label="Bucha Fixação Altura"
+                prepend-inner-icon="mdi-ruler" />
+              <v-text-field v-model="formCriar.curso_mm" label="Curso (mm)" type="number"
+                prepend-inner-icon="mdi-ruler-square" />
               <v-text-field v-model="formCriar.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
-              <v-text-field v-model="formCriar.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-shape" clearable />
+              <v-text-field v-model="formCriar.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-shape"
+                clearable />
               <v-text-field v-model="formCriar.base" label="Base" prepend-inner-icon="mdi-archive" />
-              <!-- Campo opcional para imagem -->
-              <v-text-field v-model="formCriar.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
+              <v-file-input v-model="arquivoCriar" label="Imagem do produto" accept="image/*"
+                prepend-inner-icon="mdi-image" :rules="[rules.obrigatorio]" show-size />
             </div>
           </v-form>
         </v-card-text>
@@ -167,18 +143,27 @@
         <v-card-text>
           <v-form ref="formEditarRef" v-model="formEditarValido">
             <div class="d-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
-              <v-text-field v-model="form.codigo" label="Código" :rules="[rules.obrigatorio]" prepend-inner-icon="mdi-barcode" />
-              <v-text-field v-model="form.capacidade_estatica" label="Capacidade Estática" type="number" prepend-inner-icon="mdi-weight-kilogram" />
-              <v-text-field v-model="form.capacidade_trabalho" label="Capacidade de Trabalho" type="number" prepend-inner-icon="mdi-dumbbell" />
+
+              <v-select v-model="form.categoria" :items="['Linha Pesada', 'Linha Agrícola']" label="Categoria"
+                prepend-inner-icon="mdi-tag-multiple" />
+              <v-text-field v-model="form.codigo" label="Código" :rules="[rules.obrigatorio]"
+                prepend-inner-icon="mdi-barcode" />
+              <v-text-field v-model="form.capacidade_estatica" label="Capacidade Estática" type="number"
+                prepend-inner-icon="mdi-weight-kilogram" />
+              <v-text-field v-model="form.capacidade_trabalho" label="Capacidade de Trabalho" type="number"
+                prepend-inner-icon="mdi-dumbbell" />
               <v-text-field v-model="form.reducao" label="Redução" prepend-inner-icon="mdi-cog" />
-              <v-text-field v-model="form.tipo_acionamento" label="Tipo de Acionamento" prepend-inner-icon="mdi-engine" />
-              <v-text-field v-model="form.bucha_fixacao_altura" label="Bucha Fixação Altura" prepend-inner-icon="mdi-ruler" />
-              <v-text-field v-model="form.curso_mm" label="Curso (mm)" type="number" prepend-inner-icon="mdi-ruler-square" />
+              <v-text-field v-model="form.tipo_acionamento" label="Tipo de Acionamento"
+                prepend-inner-icon="mdi-engine" />
+              <v-text-field v-model="form.bucha_fixacao_altura" label="Bucha Fixação Altura"
+                prepend-inner-icon="mdi-ruler" />
+              <v-text-field v-model="form.curso_mm" label="Curso (mm)" type="number"
+                prepend-inner-icon="mdi-ruler-square" />
               <v-text-field v-model="form.tipo_bucha" label="Tipo de Bucha" prepend-inner-icon="mdi-shape" />
               <v-text-field v-model="form.bucha_avulsa" label="Bucha Avulsa" prepend-inner-icon="mdi-check-circle" />
               <v-text-field v-model="form.base" label="Base" prepend-inner-icon="mdi-archive" />
-              <!-- Campo opcional para imagem -->
-              <v-text-field v-model="form.imagem_url" label="URL da imagem (opcional)" prepend-inner-icon="mdi-image" />
+              <v-file-input v-model="arquivoEditar" label="Nova imagem (opcional)" accept="image/*"
+                prepend-inner-icon="mdi-image" show-size />
             </div>
           </v-form>
         </v-card-text>
@@ -207,6 +192,7 @@ import router from './router'
 
 const produtos = ref([])
 const carregando = ref(false)
+const carregandoProdutos = ref(false)
 const deletandoId = ref(null)
 const busca = ref('')
 
@@ -223,7 +209,6 @@ const produtosFiltrados = computed(() => {
   )
 })
 
-/* Placeholder bonitinho caso não tenha imagem_url no produto */
 const placeholderImg =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(`
@@ -241,22 +226,32 @@ const placeholderImg =
   </svg>`)
 
 /* ===== LISTA ===== */
+const API = 'http://localhost:8080'
+
+const arquivoCriar = ref(null)
+const arquivoEditar = ref(null)
+
+const resolverImagem = (nome) =>
+  nome ? `${API}/imagens/${encodeURIComponent(nome)}` : '/no-image.png'
+
 const listarProdutos = async () => {
   const token = localStorage.getItem('token')
   try {
-    carregando.value = true
+    carregandoProdutos.value = true
     const res = await axios.get('http://localhost:8080/produto', {
       headers: { Authorization: `Bearer ${token}` },
     })
-    // aceita tanto array quanto paginação
     const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
-    // garante que cada item tenha imagem_url (mesmo que vazio)
-    produtos.value = data.map(p => ({ imagem_url: '', ...p }))
+
+    produtos.value = data.map(p => ({
+      ...p,
+      imagem_url: resolverImagem(p.url_imagem),
+    }))
   } catch (err) {
     console.error('Erro ao listar produtos:', err)
     notify('Erro ao listar produtos', 'error')
   } finally {
-    carregando.value = false
+    carregandoProdutos.value = false
   }
 }
 
@@ -266,7 +261,7 @@ const excluirProduto = async (id) => {
   if (!window.confirm('Tem certeza que deseja excluir este produto?')) return
   try {
     deletandoId.value = id
-    await axios.delete(`http://localhost:8080/produto/delete/${id}` ,{
+    await axios.delete(`http://localhost:8080/produto/delete/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     notify('Produto excluído com sucesso 🎯')
@@ -280,6 +275,12 @@ const excluirProduto = async (id) => {
 }
 
 /* ===== CRIAR ===== */
+
+const getSingleFile = (val) => {
+  if (!val) return null
+  return Array.isArray(val) ? (val.length ? val[0] : null) : val
+}
+
 const dialogCriar = ref(false)
 const criando = ref(false)
 const formCriarRef = ref(null)
@@ -295,7 +296,8 @@ const formCriar = ref({
   tipo_bucha: '',
   bucha_avulsa: '',
   base: '',
-  imagem_url: '' // novo campo opcional
+  url_imagem: '',
+  categoria: ''
 })
 
 const abrirDialogCriar = () => { dialogCriar.value = true }
@@ -305,8 +307,9 @@ const fecharDialogCriar = () => {
   formCriar.value = {
     codigo: '', capacidade_estatica: '', capacidade_trabalho: '', reducao: '',
     tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '',
-    bucha_avulsa: '', base: '', imagem_url: ''
+    bucha_avulsa: '', base: '', url_imagem: '', categoria: ''
   }
+  arquivoCriar.value = null
   formCriarRef.value?.resetValidation?.()
 }
 
@@ -315,12 +318,23 @@ const salvarCriacao = async () => {
   const ok = await formCriarRef.value?.validate()
   if (!ok || ok.valid === false) return
 
-  const payload = { ...formCriar.value }
+  const file = getSingleFile(arquivoCriar.value)
+  if (!file) {
+    notify('Selecione uma imagem do produto', 'error')
+    return
+  }
+
+  const dados = formCriar?.value ?? formCriar
+  const fd = new FormData()
+  Object.entries(dados).forEach(([k, v]) => fd.append(k, v == null ? '' : String(v)))
+  fd.append('file', file)
 
   try {
     criando.value = true
-    await axios.post('http://localhost:8080/produto/cadastro', payload, {
-      headers: { Authorization: `Bearer ${token}` },
+    await axios.post('http://localhost:8080/produto/cadastro', fd, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      }
     })
     notify('Produto criado com sucesso ✅')
     await listarProdutos()
@@ -350,7 +364,8 @@ const form = ref({
   tipo_bucha: '',
   bucha_avulsa: '',
   base: '',
-  imagem_url: '' // novo campo opcional
+  url_imagem: '',
+  categoria: ''
 })
 
 const abrirDialogEditar = (p) => {
@@ -366,7 +381,8 @@ const abrirDialogEditar = (p) => {
     tipo_bucha: p.tipo_bucha ?? '',
     bucha_avulsa: p.bucha_avulsa ?? '',
     base: p.base ?? '',
-    imagem_url: p.imagem_url ?? ''
+    url_imagem: p.url_imagem ?? '',
+    categoria: p.categoria ?? ''
   }
   dialogEditar.value = true
 }
@@ -377,37 +393,63 @@ const fecharDialogEditar = () => {
   form.value = {
     codigo: '', capacidade_estatica: '', capacidade_trabalho: '', reducao: '',
     tipo_acionamento: '', bucha_fixacao_altura: '', curso_mm: '', tipo_bucha: '',
-    bucha_avulsa: '', base: '', imagem_url: ''
+    bucha_avulsa: '', base: '', url_imagem: '', categoria: ''
   }
+  arquivoEditar.value = null
   formEditarRef.value?.resetValidation?.()
 }
 
-const salvarEdicao = async () => {
+const salvarEdicaoProduto = async () => {
   const token = localStorage.getItem('token')
-  const ok = await formEditarRef.value?.validate()
+  const ok = await formEditarProdutoRef.value?.validate()
   if (!ok || ok.valid === false) return
 
-  const payload = { ...form.value }
+  const dados = formProduto?.value ?? formProduto
+  const file = getSingleFile(arquivoEdicao?.value)
 
   try {
-    salvando.value = true
-    await axios.put(
-      `http://localhost:8080/produto/${produtoAtualId.value}`,
-      payload,
-      { headers: { Authorization: `Bearer ${token}` } },
-    )
+    salvandoProduto.value = true
+
+    if (file) {
+      const fd = new FormData()
+      Object.entries(dados).forEach(([k, v]) => {
+        if (k !== 'url_imagem') fd.append(k, v == null ? '' : String(v))
+      })
+      fd.append('file', file)
+
+      await axios.put(
+        `http://localhost:8080/produto/${produtoAtualId.value}`,
+        fd,
+        {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        }
+      )
+    } else {
+      const { url_imagem, ...payload } = dados
+      await axios.put(
+        `http://localhost:8080/produto/${produtoAtualId.value}`,
+        payload,
+        {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        }
+      )
+    }
+
     notify('Produto atualizado com sucesso ✅')
     await listarProdutos()
-    fecharDialogEditar()
+    fecharDialogEditarProduto()
   } catch (err) {
     console.error('Erro ao atualizar produto:', err)
     notify('Erro ao atualizar produto', 'error')
   } finally {
-    salvando.value = false
+    salvandoProduto.value = false
   }
 }
 
-/* ===== REGRAS, LOGOUT, INIT ===== */
 const rules = {
   obrigatorio: (v) => !!v || 'Campo obrigatório',
 }
@@ -421,18 +463,23 @@ onMounted(() => listarProdutos())
 </script>
 
 <style scoped>
-.d-grid { display: grid; }
+.d-grid {
+  display: grid;
+}
 
-/* vibe de loja: cartão preenchendo altura, imagem quadrada e conteúdo certinho */
 .product-card {
   display: flex;
   flex-direction: column;
   border-radius: 16px;
   overflow: hidden;
 }
+
 .product-card .v-card-item {
   padding-top: 12px;
   padding-bottom: 8px;
 }
-.gap-1 { gap: 6px; }
+
+.gap-1 {
+  gap: 6px;
+}
 </style>
