@@ -61,7 +61,8 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="3">
-              <v-text-field v-model="filtros.tipo_acionamento" label="Tipo de Acionamento" clearable />
+              <v-select v-model="filtros.tipo_acionamento" :items="tiposAcionamentoDisponiveis"
+                label="Tipo de Acionamento" clearable />
             </v-col>
 
             <v-col cols="12" sm="4" md="3">
@@ -74,7 +75,7 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="3">
-              <v-text-field v-model="filtros.tipo_bucha" label="Tipo de Bucha" clearable />
+              <v-select v-model="filtros.tipo_bucha" :items="tiposBuchaDisponiveis" label="Tipo de Bucha" clearable />
             </v-col>
 
             <v-col cols="12" sm="4" md="3">
@@ -82,7 +83,7 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="3">
-              <v-text-field v-model="filtros.base" label="Base" clearable />
+              <v-select v-model="filtros.base" :items="basesDisponiveis" label="Base" clearable />
             </v-col>
 
             <v-col cols="12" class="d-flex gap-2">
@@ -104,14 +105,24 @@
           <v-row v-if="produtosFiltrados.length" dense>
             <v-col v-for="p in produtosFiltrados" :key="p.id || p.codigo" cols="12" sm="6" md="4">
               <v-card class="product-card h-100" @click="abrirDetalhe(p)" hover>
-                <v-img :src="p._imgError ? placeholderImg : resolverImagem(p.url_imagem)" aspect-ratio="1" cover
-                  @error="p._imgError = true">
+                <v-img :src="p._imgError ? placeholderImg : principalImagem(p)" aspect-ratio="1" cover
+                  class="rounded-lg" @error="p._imgError = true">
                   <template #placeholder>
                     <div style="height:100%; display:flex; align-items:center; justify-content:center">
-                      <span v-if="!p.url_imagem">Sem imagem</span>
+                      <span>Sem imagem</span>
                     </div>
                   </template>
                 </v-img>
+
+
+                <div v-if="p.imagens?.length > 1" class="d-flex gap-1 px-3 pt-2 pb-1 justify-start">
+                  <v-avatar v-for="(img, i) in p.imagens.slice(0, 3)" :key="i" size="36" rounded="lg">
+                    <v-img :src="resolverImagem(img.urlImagem)" cover />
+                  </v-avatar>
+                  <v-chip v-if="p.imagens.length > 3" size="x-small" variant="tonal">
+                    +{{ p.imagens.length - 3 }}
+                  </v-chip>
+                </div>
 
                 <v-card-item>
                   <div class="d-flex align-center justify-space-between">
@@ -192,9 +203,25 @@
 
         <v-card-text>
           <v-row>
-            <v-col cols="12" md="6">
-              <v-img :src="imgSrcProdutoSelecionado" :alt="`Imagem do produto ${produtoSelecionado?.codigo || ''}`"
-                aspect-ratio="1" cover class="rounded-lg" @error="imgError = true" />
+            <v-col cols="12" md="6" class="position-relative d-flex align-center justify-center">
+              <v-btn icon variant="tonal" size="small" class="absolute left-0 z-10"
+                v-if="produtoSelecionado?.imagens?.length > 1" @click="voltarImagem">
+                <v-icon>mdi-chevron-left</v-icon>
+              </v-btn>
+
+              <v-img :src="imagemAtualSrc" aspect-ratio="1" cover class="rounded-lg"
+                style="max-height: 400px; width: 100%;">
+                <template #placeholder>
+                  <div style="height:100%; display:flex; align-items:center; justify-content:center">
+                    <span>Sem imagem</span>
+                  </div>
+                </template>
+              </v-img>
+
+              <v-btn icon variant="tonal" size="small" class="absolute right-0 z-10"
+                v-if="produtoSelecionado?.imagens?.length > 1" @click="avancarImagem">
+                <v-icon>mdi-chevron-right</v-icon>
+              </v-btn>
             </v-col>
             <v-col cols="12" md="6">
               <v-table density="comfortable">
@@ -270,9 +297,31 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import router from './router'
 
+const API = 'http://localhost:8080'
+
+const imagemIndex = ref(0)
+
+const imagemAtualSrc = computed(() => {
+  const imgs = produtoSelecionado.value?.imagens || []
+  if (!imgs.length) return placeholderImg
+  const atual = imgs[imagemIndex.value]
+  return resolverImagem(atual?.urlImagem)
+})
+
+const avancarImagem = () => {
+  const imgs = produtoSelecionado.value?.imagens || []
+  if (!imgs.length) return
+  imagemIndex.value = (imagemIndex.value + 1) % imgs.length
+}
+
+const voltarImagem = () => {
+  const imgs = produtoSelecionado.value?.imagens || []
+  if (!imgs.length) return
+  imagemIndex.value = (imagemIndex.value - 1 + imgs.length) % imgs.length
+}
+
 const route = useRoute()
 
-/* ===== ABA ===== */
 const aba = ref('produtos')
 
 const perfil = ref(null)
@@ -318,7 +367,7 @@ const carregarPerfil = async () => {
   }
   try {
     carregandoPerfil.value = true
-    const res = await axios.get(`http://localhost:8080/usuario/${id}`, {
+    const res = await axios.get(`${API}/usuario/${id}`, {
       headers: { Authorization: getAuthHeader() },
     })
     perfil.value = res.data
@@ -337,6 +386,11 @@ const busca = ref('')
 const dialogDetalhe = ref(false)
 const produtoSelecionado = ref(null)
 
+const categoriasDisponiveis = ref([])
+const basesDisponiveis = ref([])
+const tiposAcionamentoDisponiveis = ref([])
+const tiposBuchaDisponiveis = ref([])
+
 const produtosFiltrados = computed(() => {
   if (!busca.value?.trim()) return produtos.value
   const q = busca.value.toLowerCase()
@@ -349,10 +403,9 @@ const produtosFiltrados = computed(() => {
 
 const abrirDetalhe = (p) => {
   produtoSelecionado.value = p
+  imagemIndex.value = 0
   dialogDetalhe.value = true
 }
-
-const API = 'http://localhost:8080'
 
 const imgError = ref(false)
 
@@ -366,29 +419,8 @@ const imgSrcProdutoSelecionado = computed(() => {
 const resolverImagem = (nome) =>
   nome ? `${API}/imagens/${encodeURIComponent(nome)}` : '/no-image.png'
 
-const listarProdutos = async () => {
-  const token = localStorage.getItem('token')
-  try {
-    carregandoProdutos.value = true
-    const res = await axios.get('http://localhost:8080/produto', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
-
-    produtos.value = data.map(p => ({
-      ...p,
-      imagem_url: resolverImagem(p.url_imagem),
-    }))
-  } catch (err) {
-    console.error('Erro ao listar produtos:', err)
-    notify('Erro ao listar produtos', 'error')
-  } finally {
-    carregandoProdutos.value = false
-  }
-}
-
-const snack = ref({ visivel: false, msg: '', cor: 'success' })
-const notify = (msg, cor = 'success') => (snack.value = { visivel: true, msg, cor })
+const principalImagem = (p) =>
+  (p?.imagens?.length ? resolverImagem(p.imagens[0].urlImagem) : resolverImagem(p.url_imagem))
 
 const placeholderImg =
   'data:image/svg+xml;utf8,' +
@@ -405,6 +437,9 @@ const placeholderImg =
       <text x="50%" y="50%" font-size="28" dy="-8">Foto do produto</text>
     </g>
   </svg>`)
+
+const snack = ref({ visivel: false, msg: '', cor: 'success' })
+const notify = (msg, cor = 'success') => (snack.value = { visivel: true, msg, cor })
 
 const logout = () => {
   localStorage.removeItem('token')
@@ -425,10 +460,89 @@ const filtros = ref({
   categoria: ''
 })
 
-const categoriasDisponiveis = ['Linha Pesada', 'Linha Agrícola']
-
 const isFilled = (v) =>
   v !== '' && v !== null && v !== undefined && !(typeof v === 'number' && Number.isNaN(v))
+
+const normalizarListaTexto = (data) => {
+  if (!Array.isArray(data)) return []
+  return [...new Set(
+    data.map(item => {
+      if (item == null) return null
+      if (typeof item === 'string') return item
+      return (
+        item.nome ??
+        item.descricao ??
+        item.descricaoCategoria ??
+        item.descricaoBase ??
+        item.tipo ??
+        item.tipoAcionamento ??
+        item.tipoBucha ??
+        null
+      )
+    })
+  )]
+    .filter(v => v != null && String(v).trim() !== '')
+    .map(v => String(v))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+}
+
+
+const carregarCategorias = async () => {
+  try {
+    const res = await axios.get(`${API}/categoria/listar`, {
+      headers: { Authorization: getAuthHeader() },
+    })
+    categoriasDisponiveis.value = normalizarListaTexto(res.data)
+  } catch (err) {
+    console.error('Erro ao carregar categorias:', err)
+    notify('Erro ao carregar categorias', 'error')
+  }
+}
+
+const carregarBases = async () => {
+  try {
+    const res = await axios.get(`${API}/base/listar`, {
+      headers: { Authorization: getAuthHeader() },
+    })
+    basesDisponiveis.value = normalizarListaTexto(res.data)
+  } catch (err) {
+    console.error('Erro ao carregar bases:', err)
+    notify('Erro ao carregar bases', 'error')
+  }
+}
+
+const carregarTiposAcionamento = async () => {
+  try {
+    const res = await axios.get(`${API}/tipoacionamento/listar`, {
+      headers: { Authorization: getAuthHeader() },
+    })
+    tiposAcionamentoDisponiveis.value = normalizarListaTexto(res.data)
+  } catch (err) {
+    console.error('Erro ao carregar tipos de acionamento:', err)
+    notify('Erro ao carregar tipos de acionamento', 'error')
+  }
+}
+
+const carregarTiposBucha = async () => {
+  try {
+    const res = await axios.get(`${API}/tipobucha/listar`, {
+      headers: { Authorization: getAuthHeader() },
+    })
+    tiposBuchaDisponiveis.value = normalizarListaTexto(res.data)
+  } catch (err) {
+    console.error('Erro ao carregar tipos de bucha:', err)
+    notify('Erro ao carregar tipos de bucha', 'error')
+  }
+}
+
+const carregarCombos = async () => {
+  await Promise.all([
+    carregarCategorias(),
+    carregarBases(),
+    carregarTiposAcionamento(),
+    carregarTiposBucha(),
+  ])
+}
 
 const buildParamsFromUI = (f) => {
   const p = {}
@@ -446,6 +560,38 @@ const buildParamsFromUI = (f) => {
   return p
 }
 
+const listarProdutos = async () => {
+  if (filtros.value && Object.values(filtros.value).some(v => isFilled(v))) {
+    await filtrarProdutos()
+    return
+  }
+  const token = localStorage.getItem('token')
+  try {
+    carregandoProdutos.value = true
+    const res = await axios.get(`${API}/produto`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+
+    const mapImagens = (p) => {
+      const arr = p.imagens || p.imagensProduto || []
+      if (Array.isArray(arr) && arr.length) return arr
+      if (p.url_imagem) return [{ id: 0, urlImagem: p.url_imagem }]
+      return []
+    }
+
+    produtos.value = data.map(p => ({
+      ...p,
+      imagens: mapImagens(p)
+    }))
+  } catch (err) {
+    console.error('Erro ao listar produtos:', err)
+    notify('Erro ao listar produtos', 'error')
+  } finally {
+    carregandoProdutos.value = false
+  }
+}
+
 const filtrarProdutos = async () => {
   try {
     carregando.value = true
@@ -455,12 +601,14 @@ const filtrarProdutos = async () => {
 
     console.log('GET /produto/filtro?' + new URLSearchParams(params).toString())
 
-    const res = await axios.get('http://localhost:8080/produto/filtro', {
+    const res = await axios.get(`${API}/produto/filtro`, {
       params,
       headers: { Authorization: getAuthHeader() },
     })
 
-    produtos.value = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    const data = Array.isArray(res.data) ? res.data : (res.data?.content || [])
+    produtos.value = data
+
     notify('Filtros aplicados ✅')
   } catch (err) {
     handleAxiosError(err, 'Erro ao aplicar filtros')
@@ -480,7 +628,8 @@ const limparFiltros = () => {
     curso_mm: null,
     tipo_bucha: '',
     bucha_avulsa: '',
-    base: ''
+    base: '',
+    categoria: ''
   }
   busca.value = ''
   listarProdutos()
@@ -489,5 +638,6 @@ const limparFiltros = () => {
 onMounted(() => {
   listarProdutos()
   carregarPerfil()
+  carregarCombos()
 })
 </script>

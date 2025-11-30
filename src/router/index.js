@@ -7,12 +7,16 @@ import Login from '../Login.vue'
 import Home from '../Home.vue'
 import Admin from '../Admin.vue'
 import Engenharia from '../Engenharia.vue'
+import CaracteristicasProduto from '../CaracteristicasProduto.vue'
 
 const routes = [
   { path: '/', component: Login, meta: { requiresAuth: false } },
   { path: '/admin', component: Admin, meta: { requiresAuth: true, role: 'ADMIN' } },
-
-  // ✅ Permite mais de uma role (array)
+  {
+    path: '/caracteristicas-produtos',
+    component: CaracteristicasProduto,
+    meta: { requiresAuth: true, roles: ['ADMIN', 'ENGENHARIA'] }
+  },
   {
     path: '/engenharia',
     component: Engenharia,
@@ -31,55 +35,53 @@ const router = createRouter({
   routes
 })
 
+function extractUserRoleFromToken(token) {
+  try {
+    const decoded = jwtDecode(token)
+    if (decoded.exp && Date.now() / 1000 > decoded.exp) return 'EXPIRED'
+
+    let role = decoded.role
+    if (!role && Array.isArray(decoded.roles) && decoded.roles.length) role = decoded.roles[0]
+    if (!role && Array.isArray(decoded.authorities) && decoded.authorities.length) {
+      const a0 = decoded.authorities[0]
+      role = typeof a0 === 'string' ? a0 : a0?.authority
+    }
+    if (!role) return null
+    if (role.startsWith('ROLE_')) role = role.slice(5)
+    return String(role).toUpperCase()
+  } catch {
+    return null
+  }
+}
+
 router.beforeEach((to, from, next) => {
-  console.log('🔥 Guard acionado:', to.path)
+  const requiresAuth = to.matched.some(r => r.meta?.requiresAuth)
+  if (!requiresAuth) return next()
 
   const token = localStorage.getItem('token')
-  const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
+  if (!token) return next({ path: '/', replace: true })
 
-  // 🔓 Libera rotas públicas
-  if (!requiresAuth) {
-    console.log('Rota pública, liberada.')
-    return next()
-  }
-
-  // 🚫 Se não há token, redireciona pro login
-  if (!token) {
-    alert('Você precisa estar logado para acessar esta página.')
-    return next({ path: '/', replace: true })
-  }
-
-  // 🧩 Decodifica o token com segurança
-  let decoded
-  try {
-    decoded = jwtDecode(token)
-  } catch (error) {
-    console.error('Erro ao decodificar token:', error)
+  const userRole = extractUserRoleFromToken(token)
+  if (userRole === 'EXPIRED' || !userRole) {
     localStorage.removeItem('token')
     return next({ path: '/', replace: true })
   }
+  const requiredRoles = to.matched.flatMap(r => {
+    const many = r.meta?.roles ?? []
+    const one = r.meta?.role ? [r.meta.role] : []
+    return [...many, ...one]
+  })
 
-  // 🧠 Extrai a role (independente do formato)
-  let userRole = null
 
-  if (decoded.role) userRole = decoded.role
-  else if (Array.isArray(decoded.roles)) userRole = decoded.roles[0]
-  else if (Array.isArray(decoded.authorities)) userRole = decoded.authorities[0]
-  if (userRole?.startsWith('ROLE_')) userRole = userRole.replace('ROLE_', '')
-
-  console.log('Role do usuário decodificada:', userRole)
-  console.log('Role exigida pela rota:', to.meta.role)
-
-  // 🚫 Bloqueia se não tiver permissão
-  if (to.meta.role && userRole !== to.meta.role) {
-    alert(`Acesso negado. Sua role é ${userRole || 'N/A'} e precisa ser ${to.meta.role}`)
-    if (userRole === 'USER') return next('/home')
-    if (userRole === 'ADMIN') return next('/admin')
-    if (userRole === 'ENGENHARIA') return next('/engenharia')
-    return next({ path: '/', replace: true })
+  if (requiredRoles.length) {
+    const allowed = requiredRoles.map(r => String(r).toUpperCase())
+    if (!allowed.includes(userRole)) {
+      if (userRole === 'ADMIN') return next('/admin')
+      if (userRole === 'ENGENHARIA') return next('/engenharia')
+      return next({ path: '/', replace: true })
+    }
   }
 
-  // ✅ Tudo certo
   next()
 })
 
